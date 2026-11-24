@@ -19,16 +19,15 @@ function Main {
         Write-Host "[INFO] Starting WSL2 Mount Disk Configuration..." -ForegroundColor Cyan
 
         # 1. Initialize environment (creates directory & base config if missing)
-        $ConfFileNumber=0
-        $configFile="conf$($ConfFileNumber).json"
-        Initialize-WslHostEnvironment -ConfigFileName $configFile
+
+        Initialize-WslHostEnvironment -ConfigFileName "$f"
 
         #Invoke-WslVhdxAttachmentManager -Action Detach
         Invoke-WslVhdxAttachmentManager -Action Attach
         Show-AllPhysicalDisks
         Show-AllVhdxFiles
 
-        Generate-Wsl2DisksConfig -ConfigFileName $configFile
+        Generate-Wsl2DisksConfig -ConfigFileName "$f"
         
 
         Write-Host "[INFO] WSL2 Mount Disk Configuration Workflow completed successfully." -ForegroundColor Green

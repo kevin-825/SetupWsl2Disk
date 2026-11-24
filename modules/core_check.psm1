@@ -198,14 +198,19 @@ function Generate-AliasScript {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]
-        [string]$ConfigFileName = "conf0.json"
+        [string]$ConfigFileName = "conf0.json",
+        [string]$aliasFile
     )
 
     process {
         # 1. Read the configuration entries from the JSON file
         $configData = Read-Wsl2DisksConfig -ConfigFileName $ConfigFileName
         if (-not $configData) {
-            Write-Warning "No configuration data found in '$ConfigFileName'."
+            Write-Error "No configuration data found in '$ConfigFileName'."
+            return
+        }
+        if (-not $aliasFile) {
+            Write-Error "No aliasFile file path given."
             return
         }
 
@@ -240,31 +245,38 @@ function Generate-AliasScript {
                 continue
             }
 
-            $diskNameShort = switch ($DiskType) {
+            $diskNameShort = switch ($entry.DiskType) {
                 "PhysicalDisk" { 
-                    "d$($DiskNumber)" 
+                    "d$($diskNum)" 
                 }
-                "RamDisk"      { 
-                    "rd$($DiskNumber)" 
+                "RamDisk" { 
+                    "rd$($diskNum)" 
                 }
-                "MsftVHD"      { 
-                    "v$($DiskNumber)"
+                "MsftVHD" { 
+                    "v$($diskNum)"
+                }
+                default {
+                    # Optional: Handle unexpected or null disk types
+                    throw "Unsupported or null DiskType: '$DiskType'"
                 }
             }
-
+            
             # 4. Loop through each partition configured for this disk and mount into WSL2
+            # Universal way to get the count whether it's a Hashtable or PSCustomObject
+            $propertyCount = @($entry.PartsToMnt.PSObject.Properties).Count
             foreach ($part in $entry.PartsToMnt.PSObject.Properties ) {
                 try {
                     # Execute the native WSL2 mount command for the specific physical drive and partition
                     $partNum = $part.Name
                     $pLabel = $part.Value
 
-                    $partNameShort = if ($totalParts -gt 1) {
+                    $partNameShort = if ($propertyCount -gt 1) {
                         "$($diskNameShort)p$($partNum)" 
                     }
                     else {
                         "$($diskNameShort)"
                     }
+                    #Write-Host " diskNameShort:$diskNameShort partNameShort:$partNameShort pLabel:$pLabel propertyCount:$propertyCount"
                     $DockerVolumeLists += "-v /mnt/wsl/$($pLabel):/mnt/wsl/$($pLabel) \"
                     $alias_cmds += "alias cd2$($partNameShort)='cd /mnt/wsl/$($pLabel)'"
                 }
@@ -276,7 +288,6 @@ function Generate-AliasScript {
         }
         Write-Host "Creating Alias file ..."
 
-        $aliasFile = Join-Path $PSScriptRoot "../.bash_aliases_1"
         
         "" | Set-Content $aliasFile -Encoding Ascii
 

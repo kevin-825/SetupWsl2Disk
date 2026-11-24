@@ -22,10 +22,10 @@ function Main {
         Mount-Wsl2Disks -ConfigFileName "$f"
 
         if ($genBashScript) {
-            Generate-AliasScript -ConfigFileName "$f"
-            $localFile  = ".\.bash_aliases_1"
+            $bashFile  = "$($PSScriptRoot)\.bash_aliases_1"
+            Generate-AliasScript -ConfigFileName "$f" -aliasFile $bashFile
             $targetFile1 = "\\wsl$\Ubuntu\home\kevin\.bash_aliases_1"
-            Sync-FileIfChanged_contentbased -SourcePath $localFile -TargetPath $targetFile1
+            Sync-FileIfChanged_contentbased -SourcePath $bashFile -TargetPath $targetFile1
         }
 
         $scriptWinPath = Join-Path $PSScriptRoot "sh-scripts\last_step.sh"
