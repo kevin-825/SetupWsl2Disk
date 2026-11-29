@@ -98,7 +98,7 @@ function Get-WslMountLabel {
             }
         }
         # Create an ordered hashtable to store partition-to-label mappings
-        $part = [ordered]@{}
+        $parts = [System.Collections.Generic.List[PSCustomObject]]::new()
         $totalParts = $PartsToMnt.Count
         foreach ($partNum in $PartsToMnt) {
             $partLable = if ($totalParts -gt 1) {
@@ -107,9 +107,17 @@ function Get-WslMountLabel {
             else {
                 "$($nameBase)"
             }
-            $part["$partNum"] = $partLable
+            $partition = Get-Partition -DiskNumber $DiskNumber -PartitionNumber $partNum -ErrorAction SilentlyContinue
+            $part = [ordered]@{
+                PartNum     = $partNum
+                MountLabel  = $partLable
+                PartGUID    = ([string]$partition.GUID).Trim().Trim('{', '}').ToLowerInvariant()
+                FsType      = ""
+            }
+
+            $parts.Add([PSCustomObject]$part)
         }
-        return $part
+        return $parts.ToArray()
     }
 }
 
@@ -162,23 +170,36 @@ function Mount-Wsl2Disks {
                      (Type: $($entry.DiskType), Target: $lookupTarget). Skipping..."
                 continue
             }
-
+            
+            if ($entry.MediaType -eq "Removable Media") {
+                #skip removable media disks
+                Write-Host "Skipping removable media disk: EntryID $($entry.EntryID) [Live Disk Number: $diskNum] ($($entry.DiskType))" -ForegroundColor Yellow
+                continue
+            }
+            
+            
             Write-Host "-> Mounting Disk Entry ID $($entry.EntryID) [Live Disk Number: $diskNum] ($($entry.DiskType))" -ForegroundColor Yellow
 
             # 4. Loop through each partition configured for this disk and mount into WSL2
-            foreach ($part in $entry.PartsToMnt.PSObject.Properties ) {
+            foreach ($part in @($entry.PartsToMnt)) {
                 try {
                     # Execute the native WSL2 mount command for the specific physical drive and partition
-                    $partNum = $part.Name
-                    $pLabel = $part.Value
-                    Write-Host "Partition: $partNum -> Label: $pLabel"
-
+                    $partNum = $part.PartNum
+                    $pLabel = $part.MountLabel
+                    $fsType = $part.FsType
                     $PhysDrvPath = "\\.\PHYSICALDRIVE$($diskNum)"
-                    
+                    $mountOptions = 'noatime'
+                    $UserMappedFsList = @('exfat', 'ntfs', 'vfat', 'fat32')
+                    $normalizedAllowlist = $UserMappedFsList | ForEach-Object { $_.Trim().ToLowerInvariant() }
+                    if ($fsType -and ($fsType -in $normalizedAllowlist)) {
+                        $mountOptions = "$mountOptions,uid=1000,gid=1000,umask=022"
+                    }
+
+                    Write-Host "Partition: $partNum -> Label: $pLabel  mountOptions: $mountOptions" -ForegroundColor Cyan
                     #Write-Host "   Mounting Partition $partNum from $PhysDrvPath..." -NoNewline
 
                     # Run wsl --mount command
-                    & wsl --mount $PhysDrvPath --name $pLabel --partition $partNum --options "noatime"
+                    & wsl --mount $PhysDrvPath --name $pLabel --partition $partNum --options "$mountOptions"
                     
                     if ($LASTEXITCODE -eq 0) {
                         Write-Host " [SUCCESS]" -ForegroundColor Green

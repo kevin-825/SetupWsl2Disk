@@ -1,0 +1,118 @@
+﻿{
+    "Wsl2DisksConf":  [
+                          {
+                              "EntryID":  "0",
+                              "DiskType":  "PhysicalDisk",
+                              "Identifier":  "5CD2_E47C_8ED0_0100.",
+                              "GUID":  "0145a429-900e-4dc8-a74d-6bbf77a55ce4",
+                              "PartsToMnt":  [
+                                                 {
+                                                     "PartNum":  1,
+                                                     "MountLabel":  "disk1",
+                                                     "PartGUID":  "045bf95a-b408-4ac2-bea3-91a1be960774",
+                                                     "FsType":  ""
+                                                 }
+                                             ],
+                              "DiskSize":  "27 GB",
+                              "DiskName":  "INTEL MEMPEK1J032GA",
+                              "BusType":  "NVMe",
+                              "MediaType":  "Fixed hard disk media",
+                              "Path":  ""
+                          },
+                          {
+                              "EntryID":  "1",
+                              "DiskType":  "PhysicalDisk",
+                              "Identifier":  "5CD2_E4AE_52AF_0100.",
+                              "GUID":  "519f350e-486e-4afa-9695-1a464bd7d7be",
+                              "PartsToMnt":  [
+                                                 {
+                                                     "PartNum":  1,
+                                                     "MountLabel":  "disk2",
+                                                     "PartGUID":  "7290e7e8-82e7-4d41-bd1b-08a1374bd071",
+                                                     "FsType":  ""
+                                                 }
+                                             ],
+                              "DiskSize":  "110 GB",
+                              "DiskName":  "INTEL SSDPEK1A118GA",
+                              "BusType":  "NVMe",
+                              "MediaType":  "Fixed hard disk media",
+                              "Path":  ""
+                          },
+                          {
+                              "EntryID":  "2",
+                              "DiskType":  "RamDisk",
+                              "Identifier":  "URDVHD00",
+                              "GUID":  "",
+                              "PartsToMnt":  [
+                                                 {
+                                                     "PartNum":  1,
+                                                     "MountLabel":  "ramdisk5",
+                                                     "PartGUID":  "",
+                                                     "FsType":  ""
+                                                 }
+                                             ],
+                              "DiskSize":  "16 GB",
+                              "DiskName":  "ieung Ultra RAMDisk",
+                              "BusType":  "SCSI",
+                              "MediaType":  "Fixed hard disk media",
+                              "Path":  ""
+                          },
+                          {
+                              "EntryID":  "3",
+                              "DiskType":  "PhysicalDisk",
+                              "Identifier":  "3001237923792379",
+                              "GUID":  "1bc49f93-5f95-41f7-b368-26670f6e0565",
+                              "PartsToMnt":  [
+                                                 {
+                                                     "PartNum":  1,
+                                                     "MountLabel":  "disk6",
+                                                     "PartGUID":  "6a707444-5029-463f-b3cb-3f867fd3aefc",
+                                                     "FsType":  ""
+                                                 }
+                                             ],
+                              "DiskSize":  "238 GB",
+                              "DiskName":  "ASUS Cobble",
+                              "BusType":  "USB",
+                              "MediaType":  "External hard disk media",
+                              "Path":  ""
+                          },
+                          {
+                              "EntryID":  "4",
+                              "DiskType":  "MsftVHD",
+                              "Identifier":  "60022480978B53F89B34F4521E87F8AD",
+                              "GUID":  "c0cf6f35-9100-4c3e-b723-09765e0cbd02",
+                              "PartsToMnt":  [
+                                                 {
+                                                     "PartNum":  1,
+                                                     "MountLabel":  "vhd0",
+                                                     "PartGUID":  "f8e02f16-d4cd-48eb-af91-6a1107eff5ef",
+                                                     "FsType":  ""
+                                                 }
+                                             ],
+                              "DiskSize":  "128 GB",
+                              "DiskName":  "Msft Virtual Disk",
+                              "BusType":  "File Backed Virtual",
+                              "MediaType":  "Fixed hard disk media",
+                              "Path":  "D:\\VM\\VirtualHardDisks\\vhd0.vhdx"
+                          },
+                          {
+                              "EntryID":  "5",
+                              "DiskType":  "MsftVHD",
+                              "Identifier":  "60022480B964AC50D4C82708BFC1E540",
+                              "GUID":  "17102162-ec0a-42d9-82ca-b567a7f375eb",
+                              "PartsToMnt":  [
+                                                 {
+                                                     "PartNum":  1,
+                                                     "MountLabel":  "vhd1",
+                                                     "PartGUID":  "edfe61aa-425d-4c17-956a-ec89c6d54b3b",
+                                                     "FsType":  ""
+                                                 }
+                                             ],
+                              "DiskSize":  "4 GB",
+                              "DiskName":  "Msft Virtual Disk",
+                              "BusType":  "File Backed Virtual",
+                              "MediaType":  "Fixed hard disk media",
+                              "Path":  "D:\\VM\\VirtualHardDisks\\vhd1.vhdx"
+                          }
+                      ]
+}

@@ -213,17 +213,26 @@ function Get-WslDiskConfEntry {
         }
 
         # Create an ordered hashtable to store partition-to-label mappings
+        
         $parts = Get-WslMountLabel -DiskNumber $DiskNumber -PartsToMnt $PartsToMnt -DiskType $DiskType
+
+        $cim = Get-CimInstance Win32_DiskDrive | Where-Object Index -eq $DiskNumber
+
+        if ($cim.MediaType -eq "External hard disk media"){
+            $identifier = $disk.UniqueId
+        }
 
         # 3. Return standardized configuration entry object matching your schema
         [PSCustomObject]@{
             EntryID    = 0
             DiskType   = $diskType
             Identifier = $identifier
-            PartsToMnt = $parts
+            GUID       = ([string]$disk.Guid).Trim().Trim('{', '}').ToLowerInvariant()
+            PartsToMnt = @($Parts)
             DiskSize   = $sizeGb
             DiskName   = $disk.FriendlyName
-            DrvLetter  = ""
+            BusType    = $disk.BusType
+            MediaType  = $cim.MediaType
             Path       = $pathField
         }
     }

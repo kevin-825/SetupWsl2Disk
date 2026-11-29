@@ -37,7 +37,7 @@ function Translate-WinPath2LinuxPath {
         }
     }
 }
-
+$wslProjectDir = Translate-WinPath2LinuxPath $PSScriptRoot
 function Bare_mountDisk {
     <#
     .SYNOPSIS
@@ -73,6 +73,117 @@ function Bare_mountDisk {
     }
 }
 
+function Get-WslFallbackFsType {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [int]$DiskNum,
+        [Parameter(Mandatory)] [int]$PartNum,
+        [Parameter(Mandatory)] [string]$PartStyle,
+        [AllowEmptyString()] [string]$PartGuid = ''
+    )
+
+    $physPath = "\\.\PHYSICALDRIVE$DiskNum"
+
+    try {
+        & wsl.exe --mount $physPath --bare 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            return ''
+        }
+
+        $out = & wsl.exe -u root bash -lc `
+                        "cd '$wslProjectDir' && ../sh-scripts/probe_block_target.sh '$($PartNum)' '$($DiskNum)' '$($PartStyle)' '$($PartGuid)' 'fstype' " 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            return ''
+        }
+
+        return (($out | Out-String).Trim().ToLowerInvariant())
+    }
+    finally {
+        & wsl.exe --unmount $physPath 2>$null | Out-Null
+    }
+}
+
+function Get-PartitionFsType {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [int]$DiskNum,
+        [Parameter(Mandatory)] [int]$PartNum
+    )
+    $disk = Get-Disk -Number $DiskNum -ErrorAction SilentlyContinue
+    $part = Get-Partition -DiskNumber $DiskNum -PartitionNumber $PartNum -ErrorAction SilentlyContinue
+    
+    if (-not $part) {
+        Write-Warning "Disk $DiskNum Partition $PartNum : unable to find partition or read disk metadata."
+        return ''
+    }
+    #print line number for debugging
+
+    $vol = $part | Get-Volume -ErrorAction SilentlyContinue
+    if ($vol -and -not [string]::IsNullOrWhiteSpace([string]$vol.FileSystem)) {
+        return ([string]$vol.FileSystem).Trim().ToLowerInvariant()
+    }
+
+    if ($vol -and $vol.FileSystemType -and ([string]$vol.FileSystemType -ne 'Unknown') -and ([string]$vol.FileSystemType -ne 'RAW')) {
+        return ([string]$vol.FileSystemType).Trim().ToLowerInvariant()
+    }
+    Write-Host " FileSystemType is unknown, falling back to WSL2 inspection..."
+    $partGuid = if ($part.GUID) { ([string]$part.GUID).Trim().Trim('{', '}').ToLowerInvariant() } else { '' }
+    $wslFs = Get-WslFallbackFsType -DiskNum $DiskNum -PartNum $PartNum -PartStyle $disk.PartitionStyle -PartGuid $partGuid
+    if (-not [string]::IsNullOrWhiteSpace($wslFs)) {
+        return $wslFs
+    }
+
+    Write-Warning "Disk $DiskNum Partition $PartNum : unable to determine filesystem type on Windows or WSL2; disk or partition may be corrupted, unformatted, or unhealthy."
+    return ''
+}
+
+
+function CheckAndInitializeRamdisk {
+    <#
+    .SYNOPSIS
+        Checks if a RamDisk entry has NTFS partitions and initializes them if necessary.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [PSCustomObject]$entry,
+
+        [Parameter(Mandatory = $true)]
+        [int]$diskNum
+    )
+    process {
+        Write-Host " Check for Ramdisk partition ..."
+        
+        Set-WslDiskOnlineStatus -DiskNumber $diskNum -On
+        foreach ($part in @($entry.PartsToMnt)) {
+            $partNum = $part.PartNum
+
+            # Inspect the file system of this specific partition
+            $targetPartition = Get-Partition -DiskNumber $diskNum -PartitionNumber $partNum -ErrorAction SilentlyContinue
+            $targetVolume = $targetPartition | Get-Volume -ErrorAction SilentlyContinue
+            
+            Write-Host " partNum:$partNum  FileSystem:$($targetVolume.FileSystemType) "
+            if ($targetVolume -and $targetVolume.FileSystemType -eq "NTFS") {
+                Write-Host "   [INFO] RamDisk Partition $partNum has NTFS file system. Preparing to reformat..." -ForegroundColor Yellow
+
+                # Bare-mount the disk
+                Bare_mountDisk -entry $entry -diskNum $diskNum
+
+                # Execute initialization script inside WSL2 as root user with 3 arguments
+                Write-Host "   Running initialization script as root with partition formatting..." -ForegroundColor Cyan
+                wsl.exe -u root bash -lc `
+                "cd '$wslProjectDir' && ../sh-scripts/initialize_empty_disk.sh '$($entry.Identifier)' '$($entry.DiskType)' '$partNum'"
+
+                if ($LASTEXITCODE -eq 0) {
+                    Write-Host "   [SUCCESS] Partition $partNum on Disk $diskNum formatted successfully." -ForegroundColor Green
+                } else {
+                    Write-Warning "   [ERROR] Initialization script failed for partition $partNum on Disk $diskNum."
+                }
+                wsl --unmount "\\.\PHYSICALDRIVE$($diskNum)"
+            }
+        }
+    }
+}
 function CheckInitializeEmptyDisk {
     <#
     .SYNOPSIS
@@ -83,7 +194,9 @@ function CheckInitializeEmptyDisk {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $false)]
-        [string]$ConfigFileName = "conf0.json"
+        [string]$ConfigFileName = "conf0.json",
+        [Parameter(Mandatory = $true)]
+        [string]$OutputFileName
     )
 
     process {
@@ -95,7 +208,8 @@ function CheckInitializeEmptyDisk {
         }
 
         # Handle wrapped vs raw arrays
-        $entries = if ($configData.PSObject.Properties['Wsl2DisksConf']) {$configData.Wsl2DisksConf
+        $entries = if ($configData.PSObject.Properties['Wsl2DisksConf']) {
+            $configData.Wsl2DisksConf
         } else {
             $configData
         }
@@ -107,7 +221,7 @@ function CheckInitializeEmptyDisk {
 
         Write-Host "`n[INFO] Inspecting disk states from '$ConfigFileName'..." -ForegroundColor Cyan
         # Resolve local script path and translate to WSL Linux path
-        $wslProjectDir = Translate-WinPath2LinuxPath $PSScriptRoot
+        
         Write-Host "wslProjectDir: $wslProjectDir"
         # 2. Loop through each configured entry
         foreach ($entry in $entries) {
@@ -149,42 +263,38 @@ function CheckInitializeEmptyDisk {
                 } else {
                     Write-Warning "   [ERROR] Initialization script failed for Disk $diskNum."
                 }
-            } else {
-                Write-Host "-> EntryID [$($entry.EntryID)] [Disk $diskNum] is normal, not empty ($($partitions.Count) partition(s) found)." -ForegroundColor Green
-                if ($entry.DiskType -eq "RamDisk") {
-                    Write-Host " Check for Ramdisk partition ..."
-                    foreach ($prop in $entry.PartsToMnt.PSObject.Properties) {
-                        $partNum = $prop.Name
-                        wsl --unmount "\\.\PHYSICALDRIVE$($diskNum)"
+                wsl --unmount "\\.\PHYSICALDRIVE$($diskNum)"
+            }
+            
+            Write-Host "-> EntryID [$($entry.EntryID)] [Disk $diskNum] is normal, ($($partitions.Count) partition(s) found). " -ForegroundColor Green
+            Write-Host "   Checking parition for Disk $diskNum ..."
+            Set-WslDiskOnlineStatus -DiskNumber $diskNum -On
+            foreach ($part in @($entry.PartsToMnt)) {
+                try {
+                    if ($entry.DiskType -eq "RamDisk") {
+                        CheckAndInitializeRamdisk -entry $entry -diskNum $diskNum
                         Set-WslDiskOnlineStatus -DiskNumber $diskNum -On
-                        # Inspect the file system of this specific partition
-                        $targetPartition = Get-Partition -DiskNumber $diskNum -PartitionNumber $partNum -ErrorAction SilentlyContinue
-                        $targetVolume = $targetPartition | Get-Volume -ErrorAction SilentlyContinue
-                        
-                        Write-Host " partNum:$partNum  FileSystem:$($targetVolume.FileSystemType) "
-                        if ($targetVolume -and $targetVolume.FileSystemType -eq "NTFS") {
-                            Write-Host "   [INFO] RamDisk Partition $partNum has NTFS file system. Preparing to reformat..." -ForegroundColor Yellow
-
-                            # Bare-mount the disk
-                            Bare_mountDisk -entry $entry -diskNum $diskNum
-
-                            # Execute initialization script inside WSL2 as root user with 3 arguments
-                            Write-Host "   Running initialization script as root with partition formatting..." -ForegroundColor Cyan
-                            wsl.exe -u root bash -lc `
-                            "cd '$wslProjectDir' && ../sh-scripts/initialize_empty_disk.sh '$($entry.Identifier)' '$($entry.DiskType)' '$partNum'"
-
-                            if ($LASTEXITCODE -eq 0) {
-                                Write-Host "   [SUCCESS] Partition $partNum on Disk $diskNum formatted successfully." -ForegroundColor Green
-                            } else {
-                                Write-Warning "   [ERROR] Initialization script failed for partition $partNum on Disk $diskNum."
-                            }
-                        }
+                    }
+                    $partNum = $part.PartNum
+                    $FsType = Get-PartitionFsType -DiskNum $diskNum -PartNum $partNum
+                    Write-Host "   Partition $partNum on Disk $diskNum has filesystem type: $FsType"
+                    #update the FsType in the entry object, and write back to the config file later if changed
+                    if ($FsType -ne $part.FsType) {
+                        Write-Host "   Updating FsType for Partition $partNum in configuration from '$($part.FsType)' to '$FsType'"
+                        $part.FsType = $FsType
                     }
                 }
+                catch {
+                    Write-Warning "Error checking partition $($part.PartNum) on Disk $($diskNum): $_"
+                }
             }
+            Set-WslDiskOnlineStatus -DiskNumber $diskNum -Off
         }
 
         Write-Host "`n[SUCCESS] Disk health check and initialization check completed!" -ForegroundColor Cyan
+        # 5. Write back updated FsType values to the configuration file if any changes were made
+        Write-Wsl2DisksConfig -ConfigFileName $OutputFileName -Wsl2DisksConfData $entries
+        Write-Host "`n[INFO] Updated configuration written to '$OutputFileName'." -ForegroundColor Cyan
     }
 }
 
@@ -262,13 +372,13 @@ function Generate-AliasScript {
             }
             
             # 4. Loop through each partition configured for this disk and mount into WSL2
-            # Universal way to get the count whether it's a Hashtable or PSCustomObject
-            $propertyCount = @($entry.PartsToMnt.PSObject.Properties).Count
-            foreach ($part in $entry.PartsToMnt.PSObject.Properties ) {
+            # get the partitin count for this disk, which is array of partitions
+            $propertyCount = @($entry.PartsToMnt).Count
+            foreach ($part in @($entry.PartsToMnt)) {
                 try {
                     # Execute the native WSL2 mount command for the specific physical drive and partition
-                    $partNum = $part.Name
-                    $pLabel = $part.Value
+                    $partNum = $part.PartNum
+                    $pLabel = $part.MountLabel
 
                     $partNameShort = if ($propertyCount -gt 1) {
                         "$($diskNameShort)p$($partNum)" 
