@@ -11,7 +11,8 @@ function Main {
     param(
         [Parameter(ValueFromRemainingArguments = $true)]
         [string[]]$f = "conf0.json",
-        [switch]$genBashScript
+        [switch]$genBashScript,
+        [switch]$a
     )
 
     process {
@@ -30,6 +31,10 @@ function Main {
             Sync-FileIfChanged_contentbased -SourcePath $bashFile -TargetPath $targetFile1
         }
 
+        if ($a) {
+            wsl -l -v
+            Usbipd\setupUSB_WSL.ps1
+        }
         $scriptWinPath = Join-Path $PSScriptRoot "sh-scripts\last_step.sh"
         $scriptLinuxPath = Translate-WinPath2LinuxPath -WinPath $scriptWinPath
         $wslUser = (wsl whoami).Trim()
