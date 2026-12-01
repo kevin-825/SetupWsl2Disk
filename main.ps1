@@ -33,7 +33,7 @@ function Main {
 
         if ($a) {
             wsl -l -v
-            Usbipd\setupUSB_WSL.ps1
+            #Usbipd\setupUSB_WSL.ps1
         }
         $scriptWinPath = Join-Path $PSScriptRoot "sh-scripts\last_step.sh"
         $scriptLinuxPath = Translate-WinPath2LinuxPath -WinPath $scriptWinPath

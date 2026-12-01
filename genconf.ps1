@@ -2,7 +2,7 @@ Import-Module $(Join-Path $PSScriptRoot "modules\core.psm1") -Force
 Import-Module $(Join-Path $PSScriptRoot "modules\core_basic.psm1") -Force
 Import-Module $(Join-Path $PSScriptRoot "modules\core_check.psm1") -Force
 Import-Module $(Join-Path $PSScriptRoot "modules\core_config.psm1") -Force
-
+Import-Module (Join-Path -Path $PSScriptRoot -ChildPath 'Usbipd\module\UsbipdOps.psm1') -Force -DisableNameChecking
 
 
 
@@ -17,6 +17,10 @@ function Main {
         Assert-Administrator -ScriptPath $PSCommandPath
         
         Write-Host "[INFO] Starting WSL2 Mount Disk Configuration..." -ForegroundColor Cyan
+        $boundIds = @(Get-BoundBusIds)
+        if ($boundIds.Count) {
+            Usbipd-Unbind -BusId $boundIds
+        }
 
         # 1. Initialize environment (creates directory & base config if missing)
 

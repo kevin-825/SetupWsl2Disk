@@ -3,7 +3,8 @@
                           {
                               "EntryID":  "0",
                               "DiskType":  "PhysicalDisk",
-                              "Identifier":  "5CD2_E47C_8ED0_0100.",
+                              "Identifier":  "eui.5CD2E47C8ED00100",
+                              "InstanceId":  "SCSI\\DISK\u0026VEN_NVME\u0026PROD_INTEL_MEMPEK1J03\\5\u0026339B1A92\u00260\u0026000000",
                               "GUID":  "0145a429-900e-4dc8-a74d-6bbf77a55ce4",
                               "PartsToMnt":  [
                                                  {
@@ -17,12 +18,14 @@
                               "DiskName":  "INTEL MEMPEK1J032GA",
                               "BusType":  "NVMe",
                               "MediaType":  "Fixed hard disk media",
-                              "Path":  ""
+                              "Path":  "",
+                              "DiskNum":  ""
                           },
                           {
                               "EntryID":  "1",
                               "DiskType":  "PhysicalDisk",
-                              "Identifier":  "5CD2_E4AE_52AF_0100.",
+                              "Identifier":  "eui.5CD2E4AE52AF0100",
+                              "InstanceId":  "SCSI\\DISK\u0026VEN_NVME\u0026PROD_INTEL_SSDPEK1A11\\5\u00261963A509\u00260\u0026000000",
                               "GUID":  "519f350e-486e-4afa-9695-1a464bd7d7be",
                               "PartsToMnt":  [
                                                  {
@@ -36,12 +39,14 @@
                               "DiskName":  "INTEL SSDPEK1A118GA",
                               "BusType":  "NVMe",
                               "MediaType":  "Fixed hard disk media",
-                              "Path":  ""
+                              "Path":  "",
+                              "DiskNum":  ""
                           },
                           {
                               "EntryID":  "2",
                               "DiskType":  "RamDisk",
                               "Identifier":  "URDVHD00",
+                              "InstanceId":  "SCSI\\DISK\u0026VEN_IEUNG\u0026PROD_ULTRA_RAMDISK\u0026REV_UR01\\2\u00263F1CDD6\u00260\u0026000000",
                               "GUID":  "",
                               "PartsToMnt":  [
                                                  {
@@ -55,12 +60,14 @@
                               "DiskName":  "ieung Ultra RAMDisk",
                               "BusType":  "SCSI",
                               "MediaType":  "Fixed hard disk media",
-                              "Path":  ""
+                              "Path":  "",
+                              "DiskNum":  ""
                           },
                           {
                               "EntryID":  "3",
                               "DiskType":  "PhysicalDisk",
                               "Identifier":  "3001237923792379",
+                              "InstanceId":  "SCSI\\DISK\u0026VEN_ASUS\u0026PROD_COBBLE\\7\u0026163B800E\u00260\u0026000000",
                               "GUID":  "1bc49f93-5f95-41f7-b368-26670f6e0565",
                               "PartsToMnt":  [
                                                  {
@@ -74,12 +81,56 @@
                               "DiskName":  "ASUS Cobble",
                               "BusType":  "USB",
                               "MediaType":  "External hard disk media",
-                              "Path":  ""
+                              "Path":  "",
+                              "DiskNum":  ""
                           },
                           {
                               "EntryID":  "4",
+                              "DiskType":  "PhysicalDisk",
+                              "Identifier":  "A2003A367AF2FC20",
+                              "InstanceId":  "USBSTOR\\DISK\u0026VEN_SANDISK\u0026PROD_SANDISK_3.2_GEN1\u0026REV_DL17\\A2003A367AF2FC20\u00260",
+                              "GUID":  "",
+                              "PartsToMnt":  [
+                                                 {
+                                                     "PartNum":  1,
+                                                     "MountLabel":  "disk7",
+                                                     "PartGUID":  "",
+                                                     "FsType":  ""
+                                                 }
+                                             ],
+                              "DiskSize":  "117 GB",
+                              "DiskName":  "SanDisk SanDisk 3.2 Gen1",
+                              "BusType":  "USB",
+                              "MediaType":  "Removable Media",
+                              "Path":  "",
+                              "DiskNum":  ""
+                          },
+                          {
+                              "EntryID":  "5",
+                              "DiskType":  "PhysicalDisk",
+                              "Identifier":  "150101V01",
+                              "InstanceId":  "USBSTOR\\DISK\u0026VEN_MXT-USB\u0026PROD_STORAGE_DEVICE\u0026REV_1501\\150101V01\u00260",
+                              "GUID":  "",
+                              "PartsToMnt":  [
+                                                 {
+                                                     "PartNum":  1,
+                                                     "MountLabel":  "disk8",
+                                                     "PartGUID":  "",
+                                                     "FsType":  ""
+                                                 }
+                                             ],
+                              "DiskSize":  "15 GB",
+                              "DiskName":  "MXT-USB Storage Device",
+                              "BusType":  "USB",
+                              "MediaType":  "Removable Media",
+                              "Path":  "",
+                              "DiskNum":  ""
+                          },
+                          {
+                              "EntryID":  "6",
                               "DiskType":  "MsftVHD",
                               "Identifier":  "60022480978B53F89B34F4521E87F8AD",
+                              "InstanceId":  "SCSI\\DISK\u0026VEN_MSFT\u0026PROD_VIRTUAL_DISK\\2\u00261F4ADFFE\u00260\u0026000007",
                               "GUID":  "c0cf6f35-9100-4c3e-b723-09765e0cbd02",
                               "PartsToMnt":  [
                                                  {
@@ -93,12 +144,14 @@
                               "DiskName":  "Msft Virtual Disk",
                               "BusType":  "File Backed Virtual",
                               "MediaType":  "Fixed hard disk media",
-                              "Path":  "D:\\VM\\VirtualHardDisks\\vhd0.vhdx"
+                              "Path":  "D:\\VM\\VirtualHardDisks\\vhd0.vhdx",
+                              "DiskNum":  ""
                           },
                           {
-                              "EntryID":  "5",
+                              "EntryID":  "7",
                               "DiskType":  "MsftVHD",
                               "Identifier":  "60022480B964AC50D4C82708BFC1E540",
+                              "InstanceId":  "SCSI\\DISK\u0026VEN_MSFT\u0026PROD_VIRTUAL_DISK\\2\u00261F4ADFFE\u00260\u0026000008",
                               "GUID":  "17102162-ec0a-42d9-82ca-b567a7f375eb",
                               "PartsToMnt":  [
                                                  {
@@ -112,7 +165,8 @@
                               "DiskName":  "Msft Virtual Disk",
                               "BusType":  "File Backed Virtual",
                               "MediaType":  "Fixed hard disk media",
-                              "Path":  "D:\\VM\\VirtualHardDisks\\vhd1.vhdx"
+                              "Path":  "D:\\VM\\VirtualHardDisks\\vhd1.vhdx",
+                              "DiskNum":  ""
                           }
                       ]
 }

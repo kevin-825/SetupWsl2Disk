@@ -37,8 +37,12 @@ function Set-WslDiskOnlineStatus {
 
     process {
         $disk = Get-Disk -Number $DiskNumber -ErrorAction SilentlyContinue
+        $cim = Get-CimInstance Win32_DiskDrive | Where-Object Index -eq $DiskNumber
         if (-not $disk) {
             Write-Warning "Disk number $DiskNumber not found in the system."
+            return
+        }
+        if ($cim.MediaType -eq "Removable Media") {
             return
         }
 

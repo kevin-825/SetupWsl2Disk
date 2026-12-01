@@ -1,4 +1,7 @@
 #core.psm1
+Import-Module (Join-Path -Path $PSScriptRoot -ChildPath '..\Usbipd\module\UsbipdOps.psm1') -Force -DisableNameChecking
+
+
 function Get-DiskNumber {
     <#
     .SYNOPSIS
@@ -16,8 +19,8 @@ function Get-DiskNumber {
 
     process {
         try {
-            $cleanSerial =$SerialNumber.Trim()
-            
+            $cleanSerial = ([string]$SerialNumber).Trim()
+
             [array]$disks = @(Get-Disk -ErrorAction Stop | Where-Object {
                 $_.SerialNumber -and ($_.SerialNumber.Trim() -eq $cleanSerial) 
             })
@@ -26,6 +29,15 @@ function Get-DiskNumber {
             if (-not $disks -or $disks.Count -eq 0) {
                 $disks = @(Get-Disk -ErrorAction Stop | Where-Object {
                     $_.UniqueId -and ($_.UniqueId.Trim() -eq $cleanSerial)
+                })
+            }
+
+            # 3. If no match found by exact UniqueId, try matching if UniqueId or Path contains SerialNumber
+            if ((-not $disks -or $disks.Count -eq 0) -and -not [string]::IsNullOrWhiteSpace($cleanSerial)) {
+                $escapedSerial = [regex]::Escape($cleanSerial)
+                $disks = @(Get-Disk -ErrorAction Stop | Where-Object {
+                    ($_.UniqueId -and ($_.UniqueId -match "(?i)(^|[^A-Za-z0-9])$escapedSerial([^A-Za-z0-9]|$)")) -or
+                    ($_.Path -and ($_.Path -match "(?i)(^|[^A-Za-z0-9])$escapedSerial([^A-Za-z0-9]|$)"))
                 })
             }
 
@@ -160,23 +172,7 @@ function Mount-Wsl2Disks {
             # Determine the correct identifier target for Get-DiskNumber
 
             # 3. Turn identifier into live disk number using your existing Get-DiskNumber function
-            $diskNum = $null
-            if (Get-Command "Get-DiskNumber" -ErrorAction SilentlyContinue) {
-                $diskNum = Get-DiskNumber -SerialNumber $entry.Identifier
-            }
-
-            if ($null -eq $diskNum) {
-                Write-Warning "Could not resolve live disk number for EntryID $($entry.EntryID) \
-                     (Type: $($entry.DiskType), Target: $lookupTarget). Skipping..."
-                continue
-            }
-            
-            if ($entry.MediaType -eq "Removable Media") {
-                #skip removable media disks
-                Write-Host "Skipping removable media disk: EntryID $($entry.EntryID) [Live Disk Number: $diskNum] ($($entry.DiskType))" -ForegroundColor Yellow
-                continue
-            }
-            
+            $diskNum = $entry.DiskNum
             
             Write-Host "-> Mounting Disk Entry ID $($entry.EntryID) [Live Disk Number: $diskNum] ($($entry.DiskType))" -ForegroundColor Yellow
 
@@ -199,7 +195,37 @@ function Mount-Wsl2Disks {
                     #Write-Host "   Mounting Partition $partNum from $PhysDrvPath..." -NoNewline
 
                     # Run wsl --mount command
-                    & wsl --mount $PhysDrvPath --name $pLabel --partition $partNum --options "$mountOptions"
+                    if ($entry.MediaType -eq "Removable Media") {
+                        Write-Host "entry.Identifier: $($entry.Identifier)"
+                        $wslProjectDir = Translate-WinPath2LinuxPath $PSScriptRoot
+                        $qDir = $wslProjectDir.Replace("'", "'""'""'")
+                        $qId = ([string]$entry.Identifier).Replace("'", "'""'""'")
+                        $qType = ([string]$entry.DiskType).Replace("'", "'""'""'")
+                        $qLabel = ([string]$pLabel).Replace("'", "'""'""'")
+                        $qOpts = ([string]$mountOptions).Replace("'", "'""'""'")
+                        Write-Host "hhhhhhhhhhh"
+                        $resolveCmd = "cd '$qDir' && ../sh-scripts/get_device_by_serial.sh '$qId' '$qType' '$partNum'"
+                        $rawdev = (& wsl.exe -u root bash -lc $resolveCmd 2>&1 )
+                        Write-Host "rawdev: $rawdev"
+                        $dev = ([string]$rawDev).Trim()
+                        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($dev) -or ($dev -notmatch '^/dev/[A-Za-z0-9_-]+$')) {
+                            throw "Failed to resolve WSL block device for serial '$($entry.Identifier)' (part $partNum): '$dev'"
+                        }
+
+                        $qDev = $dev.Replace("'", "'""'""'")
+                        $mountCmd = "set -e; mkdir -p '/mnt/wsl/$qLabel'; mount -o '$qOpts' '$qDev' '/mnt/wsl/$qLabel'"
+                        Write-Host "mountCmd:$mountCmd"
+                        & wsl.exe -u root bash -lc $mountCmd
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Failed to mount '$dev' at '/mnt/wsl/$pLabel' (exit code $LASTEXITCODE)."
+                        }
+                    } else {
+                        & wsl --mount $PhysDrvPath --name $pLabel --partition $partNum --options "$mountOptions"
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Failed to mount '$PhysDrvPath' partition $partNum at '/mnt/wsl/$pLabel' (exit code $LASTEXITCODE)."
+                        }
+                    }
+                    
                     
                     if ($LASTEXITCODE -eq 0) {
                         Write-Host " [SUCCESS]" -ForegroundColor Green

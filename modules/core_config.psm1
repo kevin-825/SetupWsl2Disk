@@ -12,7 +12,7 @@ $script:HostConfDir = Join-Path $PSScriptRoot "..\configs\$platform"
 # Centralized VHDX sources path
 $script:ConfigsRootDir = Join-Path $PSScriptRoot "..\configs"
 $script:VhdSrcsConfigPath = Join-Path $script:ConfigsRootDir "vhd_srcs.json"
-
+Import-Module (Join-Path -Path $PSScriptRoot -ChildPath '..\Usbipd\module\UsbipdOps.psm1') -Force -DisableNameChecking
 
 function Initialize-WslHostEnvironment {
     <#
@@ -166,6 +166,41 @@ function Read-WslVhdxSources {
     }
 }
 
+function Get-EffectiveDiskSerial {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [CimInstance]$Disk
+    )
+
+    # Prefer instance segment from UniqueId (e.g. "...\A2003A367AF2FC20&0:KevinsPC1")
+    if (-not [string]::IsNullOrWhiteSpace([string]$Disk.UniqueId)) {
+        $afterSlash = ([string]$Disk.UniqueId -split '\\')[-1]
+        $idPart = ($afterSlash -split ':')[0]
+        $serialPart = ($idPart -split '&')[0].Trim()
+        if (-not [string]::IsNullOrWhiteSpace($serialPart)) {
+            return $serialPart
+        }
+    }
+
+    # Fallback to Path ("...#a2003a367af2fc20&0#{GUID}")
+    if (-not [string]::IsNullOrWhiteSpace([string]$Disk.Path)) {
+        $segments = ([string]$Disk.Path) -split '#'
+        if ($segments.Count -ge 3) {
+            $serialPart = ($segments[2] -split '&')[0].Trim()
+            if (-not [string]::IsNullOrWhiteSpace($serialPart)) {
+                return $serialPart
+            }
+        }
+    }
+
+    if (-not [string]::IsNullOrWhiteSpace([string]$Disk.SerialNumber)) {
+        return ([string]$Disk.SerialNumber).Trim()
+    }
+
+    return $null
+}
+
 
 function Get-WslDiskConfEntry {
     <#
@@ -193,7 +228,7 @@ function Get-WslDiskConfEntry {
         # 1. Classify Disk Type and resolve Path
         $diskType = "PhysicalDisk"
         $pathField = ""
-        $identifier = $disk.SerialNumber
+        $identifier = Get-EffectiveDiskSerial -Disk $disk
 
         if ($disk.FriendlyName -like "*RAM Disk*" -or $disk.FriendlyName -like "*RAMDisk*") {
             $diskType = "RamDisk"
@@ -227,6 +262,7 @@ function Get-WslDiskConfEntry {
             EntryID    = 0
             DiskType   = $diskType
             Identifier = $identifier
+            InstanceId = Get-DiskInstanceIdByNumber -Number $DiskNumber
             GUID       = ([string]$disk.Guid).Trim().Trim('{', '}').ToLowerInvariant()
             PartsToMnt = @($Parts)
             DiskSize   = $sizeGb
@@ -234,6 +270,7 @@ function Get-WslDiskConfEntry {
             BusType    = $disk.BusType
             MediaType  = $cim.MediaType
             Path       = $pathField
+            DiskNum    = ""
         }
     }
 }

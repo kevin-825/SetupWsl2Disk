@@ -1,4 +1,5 @@
-
+Import-Module (Join-Path -Path $PSScriptRoot -ChildPath '..\Usbipd\module\UsbipdOps.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path -Path $PSScriptRoot -ChildPath '..\Usbipd\module\MatchBusID.psm1') -Force -DisableNameChecking
 function Translate-WinPath2LinuxPath {
     [CmdletBinding()]
     param(
@@ -223,6 +224,13 @@ function CheckInitializeEmptyDisk {
         # Resolve local script path and translate to WSL Linux path
         
         Write-Host "wslProjectDir: $wslProjectDir"
+
+        $boundIds = @(Get-BoundBusIds)
+        if ($boundIds.Count) {
+            Usbipd-Unbind -BusId $boundIds
+        }
+        usbipd list
+        Get-Disk -ErrorAction Stop
         # 2. Loop through each configured entry
         foreach ($entry in $entries) {
             $diskNum = $null
@@ -236,7 +244,7 @@ function CheckInitializeEmptyDisk {
                 Write-Warning "Could not resolve live disk for EntryID [$($entry.EntryID)]. Skipping..."
                 continue
             }
-
+            $entry.DiskNum = $diskNum
             # 3. Inspect live disk partition status and style
             $disk = Get-Disk -Number $diskNum -ErrorAction SilentlyContinue
             $partitions = @(Get-Partition -DiskNumber $diskNum -ErrorAction SilentlyContinue)
@@ -289,6 +297,12 @@ function CheckInitializeEmptyDisk {
                 }
             }
             Set-WslDiskOnlineStatus -DiskNumber $diskNum -Off
+            if ($entry.MediaType -eq "Removable Media") {
+                    #attach removale devices
+                    $busID = Get-UsbipdBusIdByDiskNumber -DiskNumber $diskNum
+                    Write-Host "[ddddddd] busID:$busID "
+                    Usbipd-Attach -BusId @($busID)
+            }
         }
 
         Write-Host "`n[SUCCESS] Disk health check and initialization check completed!" -ForegroundColor Cyan
@@ -344,16 +358,7 @@ function Generate-AliasScript {
             # Determine the correct identifier target for Get-DiskNumber
 
             # 3. Turn identifier into live disk number using your existing Get-DiskNumber function
-            $diskNum = $null
-            if (Get-Command "Get-DiskNumber" -ErrorAction SilentlyContinue) {
-                $diskNum = Get-DiskNumber -SerialNumber $entry.Identifier
-            }
-
-            if ($null -eq $diskNum) {
-                Write-Warning "Could not resolve live disk number for EntryID $($entry.EntryID) \
-                     (Type: $($entry.DiskType), Target: $lookupTarget). Skipping..."
-                continue
-            }
+            $diskNum = $entry.DiskNum
 
             $diskNameShort = switch ($entry.DiskType) {
                 "PhysicalDisk" { 

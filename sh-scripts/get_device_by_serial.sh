@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DEBUG=1
+DEBUG="${DEBUG:-0}"
 log_debug() {
     if [[ "${DEBUG:-0}" -eq 1 ]]; then
         echo "[DEBUG] $*" >&2
@@ -87,14 +87,40 @@ validate_disk() {
 
 get_partition_info() {
     local target_device="${1:-}"
-    
-    # Directly query partition names, sizes, and filesystems in raw format (-r -n)
-    lsblk -rn -o NAME,SIZE,FSTYPE,TYPE,PARTLABEL "$target_device" | awk '$4 == "part"' | sort -V
+    local partNum="${2:-}"
+
+    if [ -z "$target_device" ]; then
+        echo "Error: target_device is empty." >&2
+        return 1
+    fi
+
+    # No partition number given: return the whole block device path
+    if [ -z "$partNum" ]; then
+        printf '%s\n' "$target_device"
+        return 0
+    fi
+
+    # Partition number given: match partition name ending with partNum (e.g. sde1 for partNum=1)
+    local part_name
+    part_name=$(lsblk -rn -o NAME,TYPE "$target_device" | awk -v p="$partNum" '
+        $2 == "part" && $1 ~ (p "$") {
+            print $1
+            exit 0
+        }
+    ')
+
+    if [ -z "$part_name" ]; then
+        echo "Error: Partition '$partNum' not found on '$target_device'." >&2
+        return 1
+    fi
+
+    printf '/dev/%s\n' "$part_name"
 }
 
 main(){
     local serial_input="${1:-}"
     local devType="${2:-}"
+    local partNum="${3:-}"
     log_debug "[get_device_by_serial] Inputed args:"
     log_debug "serial_input:$serial_input"
     log_debug "devType:$devType"
@@ -110,7 +136,7 @@ main(){
     log_debug " found deive: $target_device"
     validate_disk "$target_device"
     #return 
-    get_partition_info $target_device
+    get_partition_info $target_device $partNum
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then

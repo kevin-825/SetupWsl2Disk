@@ -59,8 +59,6 @@ function Main {
             usbipd.exe list
         }
         default {
-            #filter and check if bind already
-            Ensure-Bound -BusId $BusId -ConfigFile $ConfigFile
             if ($Distribution) {
                 Usbipd-Attach -BusId $BusId -ConfigFile $ConfigFile -Distribution $Distribution
             }
